@@ -1,5 +1,5 @@
 [project]
-name = "trattoria-core-arrays"
+name = "trattoria-core"
 version = "0.5.0"
 description = "The heart of the trattoria-arrays library."
 authors = [
@@ -23,7 +23,7 @@ build-backend = "maturin"
 features = ["pyo3/extension-module"]
 
 [project.urls]
-homepage = "https://www.github.com/GCBallesteros/trattoria-core-arrays"
+homepage = "https://www.github.com/GCBallesteros/trattoria-core"
 
 [package.metadata.maturin]
 classifier = [
