@@ -1,25 +1,36 @@
 [package]
-name = "trattoria-core"
-version = "0.4.5"
+name = "trattoria-core-arrays"
+version = "0.5.0"
 authors = ["Guillem Ballesteros <dev+crate@maxwellrules.com>"]
-description = "PyO3 wrapper for TTTR-Toolbox"
-edition = "2018"
+description = "PyO3 wrapper for TTTR-Toolbox with direct timestamp/channel array support"
+edition = "2021"
+rust-version = "1.83"
 license = "MIT"
 keywords = ["scientific-computing", "python", "science"]
 
 [lib]
+# Keep this unchanged so Python still imports `trattoria_core`
 name = "trattoria_core"
 crate-type = ["cdylib"]
 
 [dependencies]
-tttr-toolbox = "0.4.5"
-# tttr-toolbox = { path = "../tttr-toolbox/tttr-toolbox" }
-numpy = "0.19"
-pyo3 = { version = "0.19", features = ["extension-module"]}
-ndarray = "0.15.2"
+# The dependency is published as `tttr-toolbox-arrays`, but is aliased
+# locally as `tttr-toolbox`, so existing Rust imports such as
+# `use tttr_toolbox::...` do not need to change.
+tttr-toolbox = {
+    package = "tttr-toolbox-arrays",
+    path = "../tttr-toolbox/tttr-toolbox"
+}
+
+pyo3 = {
+    version = "0.29.2",
+    features = ["extension-module"]
+}
+
+numpy = "0.29"
 
 [profile.release]
-lto="fat"
+lto = "fat"
 codegen-units = 1
 debug = false
 incremental = false

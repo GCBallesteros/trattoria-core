@@ -1,23 +1,35 @@
-use pyo3::conversion::ToPyObject;
 use std::path::PathBuf;
 
 use pyo3::prelude::*;
+use pyo3::types::{
+    PyDict,
+    PyList,
+    PyModule,
+};
+
+use pyo3::create_exception;
+use pyo3::exceptions::{
+    PyException,
+    PyTypeError,
+};
+
+use numpy::{
+    IntoPyArray,
+    PyArray1,
+    PyReadonlyArray1,
+};
+
+use numpy::ndarray::arr1;
 
 use tttr_toolbox::headers::File;
-use tttr_toolbox::parsers::ptu::PTUFile;
-use tttr_toolbox::tttr_tools::g2::{g2, G2Mode, G2Params};
+use tttr_toolbox::parsers::ptu::{PTUFile, PTUTag};
+use tttr_toolbox::tttr_tools::g2::{g2, g2_from_arrays, G2Mode, G2Params};
 use tttr_toolbox::tttr_tools::g3::{g3, G3Params};
 use tttr_toolbox::tttr_tools::lifetime::{lifetime, LifetimeParams};
 use tttr_toolbox::tttr_tools::synced_g3::{g3_sync, G3SyncParams};
-use tttr_toolbox::tttr_tools::timetrace::{timetrace, TimeTraceParams};
+use tttr_toolbox::tttr_tools::timetrace::{timetrace, timetrace_from_arrays, TimeTraceParams};
 use tttr_toolbox::tttr_tools::zero_finder::{zerofinder, ZeroFinderParams};
 
-use ndarray::arr1;
-use numpy::{IntoPyArray, PyArray1};
-
-use pyo3::create_exception;
-use pyo3::exceptions::PyException;
-use pyo3::exceptions::PyTypeError;
 create_exception!(trattoria_core, TrattoriaError, PyException);
 
 // ToDo:
@@ -296,14 +308,14 @@ impl TimeTraceParameters {
 /// For a more user friendly experience consider installing the Trattoria library
 /// of which this module is its heart.
 #[pymodule]
-fn trattoria_core(_py: Python, m: &PyModule) -> PyResult<()> {
+fn trattoria_core(py: Python<'_>,m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<TimeTraceParameters>()?;
     m.add_class::<G2Parameters>()?;
     m.add_class::<G3Parameters>()?;
     m.add_class::<G3SyncParameters>()?;
     m.add_class::<ZeroFinderParameters>()?;
     m.add_class::<LifetimeParameters>()?;
-    m.add("TrattoriaError", _py.get_type::<TrattoriaError>())?;
+    m.add("TrattoriaError", py.get_type::<TrattoriaError>())?;
 
     /// Return a dict with the contents of the header of PicoQuant PTU file.
     ///
@@ -316,12 +328,118 @@ fn trattoria_core(_py: Python, m: &PyModule) -> PyResult<()> {
     /// -------
     /// Dict[str, Tuple[Any, str]]
     #[pyfunction]
-    #[pyo3(name = "read_ptu_header")]
-    fn pyread_ptu_header<'py>(py: Python<'py>, filepath: &str) -> PyResult<PyObject> {
-        let ptu_file = PTUFile::new(PathBuf::from(filepath))
-            .map_err(|_| PyTypeError::new_err("TrattoriaError"))?;
-        Ok(ptu_file.header.to_object(py).into())
-    }
+	#[pyo3(name = "read_ptu_header")]
+	fn pyread_ptu_header<'py>(
+		py: Python<'py>,
+		filepath: &str,
+	) -> PyResult<Bound<'py, PyDict>> {
+
+		let ptu_file = PTUFile::new(
+			PathBuf::from(filepath)
+		)
+		.map_err(|e| {
+			PyTypeError::new_err(e.to_string())
+		})?;
+
+		let result = PyDict::new(py);
+
+		for (key, tag) in &ptu_file.header {
+
+			match tag {
+
+				PTUTag::Empty8 => {
+					result.set_item(
+						key,
+						(py.None(), "Empty8"),
+					)?;
+				}
+
+				PTUTag::Bool8(x) => {
+					result.set_item(
+						key,
+						(*x, "Bool8"),
+					)?;
+				}
+
+				PTUTag::Int8(x) => {
+					result.set_item(
+						key,
+						(*x, "Int8"),
+					)?;
+				}
+
+				PTUTag::BitSet64(x) => {
+					result.set_item(
+						key,
+						(*x, "BitSet64"),
+					)?;
+				}
+
+				PTUTag::Color8(x) => {
+					result.set_item(
+						key,
+						(*x, "Color8"),
+					)?;
+				}
+
+				PTUTag::Float8(x) => {
+					result.set_item(
+						key,
+						(*x, "Float8"),
+					)?;
+				}
+
+				PTUTag::TDateTime(x) => {
+					result.set_item(
+						key,
+						(*x, "TDateTime"),
+					)?;
+				}
+
+				PTUTag::Float8Array(x) => {
+
+					let values = PyList::new(
+						py,
+						x.iter().copied(),
+					)?;
+
+					result.set_item(
+						key,
+						(values, "Float8Array"),
+					)?;
+				}
+
+				PTUTag::AnsiString8(x) => {
+					result.set_item(
+						key,
+						(x.as_str(), "AnsiString8"),
+					)?;
+				}
+
+				PTUTag::WideString(x) => {
+					result.set_item(
+						key,
+						(x.as_str(), "WideString"),
+					)?;
+				}
+
+				PTUTag::BinaryBlob(x) => {
+
+					let values = PyList::new(
+						py,
+						x.iter().copied(),
+					)?;
+
+					result.set_item(
+						key,
+						(values, "BinaryBlob"),
+					)?;
+				}
+			}
+		}
+
+		Ok(result)
+	}
     m.add_function(wrap_pyfunction!(pyread_ptu_header, m)?)?;
 
     #[pyfunction]
@@ -334,7 +452,7 @@ fn trattoria_core(_py: Python, m: &PyModule) -> PyResult<()> {
         py: Python<'py>,
         filepath: &str,
         params: &TimeTraceParameters,
-    ) -> PyResult<(&'py PyArray1<u64>, &'py PyArray1<u64>)> {
+    ) -> PyResult<(Bound<'py, PyArray1<u64>>, Bound<'py, PyArray1<u64>>)> {
         let filename = PathBuf::from(filepath);
         let file_extension = filename
             .extension()
@@ -376,7 +494,7 @@ fn trattoria_core(_py: Python, m: &PyModule) -> PyResult<()> {
         filepath: &str,
         params: &G2Parameters,
         mode: String,
-    ) -> PyResult<(&'py PyArray1<f64>, &'py PyArray1<u64>)> {
+    ) -> PyResult<(Bound<'py, PyArray1<f64>>,Bound<'py, PyArray1<u64>>)> {
         let mode = match &mode[..] {
             "symmetric" => G2Mode::Symmetric,
             "asymmetric" => G2Mode::Asymmetric,
@@ -431,7 +549,7 @@ fn trattoria_core(_py: Python, m: &PyModule) -> PyResult<()> {
         py: Python<'py>,
         filepath: &str,
         params: &G3Parameters,
-    ) -> PyResult<(&'py PyArray1<f64>, &'py PyArray1<u64>)> {
+    ) -> PyResult<(Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<u64>>)> {
         let filename = PathBuf::from(filepath);
         let file_extension = filename
             .extension()
@@ -483,7 +601,7 @@ fn trattoria_core(_py: Python, m: &PyModule) -> PyResult<()> {
         py: Python<'py>,
         filepath: &str,
         params: &G3SyncParameters,
-    ) -> PyResult<(&'py PyArray1<f64>, &'py PyArray1<u64>)> {
+    ) -> PyResult<(Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<u64>>)> {
         let filename = PathBuf::from(filepath);
         let file_extension = filename
             .extension()
@@ -524,7 +642,7 @@ fn trattoria_core(_py: Python, m: &PyModule) -> PyResult<()> {
         py: Python<'py>,
         filepath: &str,
         params: &LifetimeParameters,
-    ) -> PyResult<(&'py PyArray1<f64>, &'py PyArray1<u64>)> {
+    ) -> PyResult<(Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<u64>>)> {
         let filename = PathBuf::from(filepath);
         let file_extension = filename
             .extension()
@@ -561,7 +679,7 @@ fn trattoria_core(_py: Python, m: &PyModule) -> PyResult<()> {
         py: Python<'py>,
         filepath: &str,
         params: &ZeroFinderParameters,
-    ) -> PyResult<(&'py PyArray1<f64>, &'py PyArray1<u64>)> {
+    ) -> PyResult<(Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<u64>>)> {
         let filename = PathBuf::from(filepath);
         let file_extension = filename
             .extension()
@@ -590,6 +708,133 @@ fn trattoria_core(_py: Python, m: &PyModule) -> PyResult<()> {
         ))
     }
     m.add_function(wrap_pyfunction!(pyzerofinder, m)?)?;
+	
+	#[pyfunction]
+	#[pyo3(name = "timetrace_arrays")]
+	fn pytimetrace_arrays<'py>(
+		py: Python<'py>,
+		timestamps_ps: PyReadonlyArray1<'py, u64>,
+		channels: PyReadonlyArray1<'py, i32>,
+		params: &TimeTraceParameters,
+	) -> PyResult<(
+		Bound<'py, PyArray1<u64>>,Bound<'py, PyArray1<u64>>,
+	)> {
 
-    Ok(())
+		let timestamps_ps = timestamps_ps
+			.as_slice()
+			.map_err(|_| {
+				PyTypeError::new_err(
+					"timestamps_ps must be a contiguous uint64 array"
+				)
+			})?;
+
+		let channels = channels
+			.as_slice()
+			.map_err(|_| {
+				PyTypeError::new_err(
+					"channels must be a contiguous int32 array"
+				)
+			})?;
+
+		let rparams = TimeTraceParams {
+			resolution: params.resolution,
+			channel: params.channel,
+		};
+
+		let result = timetrace_from_arrays(
+			timestamps_ps,
+			channels,
+			&rparams,
+		)
+		.map_err(|e| {
+			PyTypeError::new_err(e.to_string())
+		})?;
+
+		Ok((
+			arr1(&result.intensity[..]).into_pyarray(py),
+			arr1(&result.recnum_trace[..]).into_pyarray(py),
+		))
+	}
+
+	m.add_function(
+		wrap_pyfunction!(pytimetrace_arrays, m)?
+	)?;
+	
+	#[pyfunction]
+	#[pyo3(name = "g2_arrays")]
+	fn pyg2_arrays<'py>(
+		py: Python<'py>,
+		timestamps_ps: PyReadonlyArray1<'py, u64>,
+		channels: PyReadonlyArray1<'py, i32>,
+		params: &G2Parameters,
+		mode: String,
+	) -> PyResult<(
+		Bound<'py, PyArray1<f64>>,Bound<'py, PyArray1<u64>>,
+	)> {
+
+		let mode = match &mode[..] {
+			"symmetric" => G2Mode::Symmetric,
+			"asymmetric" => G2Mode::Asymmetric,
+
+			_ => {
+				return Err(
+					PyTypeError::new_err(
+						"mode must be 'symmetric' or 'asymmetric'"
+					)
+				)
+			}
+		};
+
+
+		let timestamps_ps = timestamps_ps
+			.as_slice()
+			.map_err(|_| {
+				PyTypeError::new_err(
+					"timestamps_ps must be contiguous uint64"
+				)
+			})?;
+
+		let channels = channels
+			.as_slice()
+			.map_err(|_| {
+				PyTypeError::new_err(
+					"channels must be contiguous int32"
+				)
+			})?;
+
+
+		let rparams = G2Params {
+			channel_1: params.channel_1,
+			channel_2: params.channel_2,
+			correlation_window:
+				params.correlation_window,
+			resolution:
+				params.resolution,
+			record_ranges:
+				params.record_ranges.clone(),
+		};
+
+
+		let result = g2_from_arrays(
+			timestamps_ps,
+			channels,
+			&rparams,
+			mode,
+		)
+		.map_err(|e| {
+			PyTypeError::new_err(e.to_string())
+		})?;
+
+
+		Ok((
+			arr1(&result.t[..]).into_pyarray(py),
+			arr1(&result.hist[..]).into_pyarray(py),
+		))
+	}
+
+	m.add_function(
+		wrap_pyfunction!(pyg2_arrays, m)?
+	)?;
+	
+	Ok(())
 }
