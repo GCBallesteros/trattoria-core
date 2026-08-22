@@ -1,9 +1,9 @@
 [project]
-name = "trattoria-core"
+name = "trattoria-core-arrays"
 version = "0.5.0"
 description = "The heart of the trattoria-arrays library."
 authors = [
-    {email = "dev+github@maxwellrules.com", name = "Guillem Ballesteros"}
+    {email = "koong898@gmail.com", name = "Zhe Xian, Koong"}
 ]
 license = "MIT"
 
@@ -23,7 +23,7 @@ build-backend = "maturin"
 features = ["pyo3/extension-module"]
 
 [project.urls]
-homepage = "https://www.github.com/GCBallesteros/trattoria-core"
+homepage = "https://github.com/zak489/trattoria-core-arrays"
 
 [package.metadata.maturin]
 classifier = [
