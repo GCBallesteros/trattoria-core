@@ -1,5 +1,5 @@
 [package]
-name = "trattoria-core"
+name = "trattoria-core-arrays"
 version = "0.5.0"
 authors = ["Guillem Ballesteros <dev+crate@maxwellrules.com>"]
 description = "PyO3 wrapper for TTTR-Toolbox with direct timestamp/channel array support"
@@ -18,8 +18,9 @@ crate-type = ["cdylib"]
 # locally as `tttr-toolbox`, so existing Rust imports such as
 # `use tttr_toolbox::...` do not need to change.
 tttr-toolbox = {
-    package = "tttr-toolbox",
-    path = "../tttr-toolbox/tttr-toolbox"
+    package = "tttr-toolbox-arrays",
+	version = "0.5.0"
+    #path = "../tttr-toolbox/tttr-toolbox"
 }
 
 pyo3 = {
