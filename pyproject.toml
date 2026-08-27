@@ -1,22 +1,38 @@
 [project]
-name = "trattoria-core"
-version = "0.4.6"
-description = "The heart of the trattoria library."
-authors = [{email = "dev+github@maxwellrules.com", name = "Guillem Ballesteros"}]
+name = "trattoria-core-arrays"
+version = "0.5.1"
+description = "The heart of the trattoria-arrays library."
+authors = [
+    {email = "koong898@gmail.com", name = "Zhe Xian, Koong"}
+]
 license = "MIT"
-requires-python = ">=3.8,<3.12"
-dependencies = ["numpy>=1.20"]
+
+requires-python = ">=3.12,<3.15"
+
+dependencies = [
+    "numpy>=2.5.2,<3"
+]
+
+classifiers = [
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Rust",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Scientific/Engineering :: Physics"
+]
 
 [build-system]
-requires = ["maturin>=1.0,<2.0"]
+requires = [
+    "maturin>=1.14.1,<2"
+]
 build-backend = "maturin"
 
 [tool.maturin]
 features = ["pyo3/extension-module"]
-# include = [{ path = "./**/*", format = "sdist" }]
 
 [project.urls]
-homepage = "https://www.github.com/GCBallesteros/trattoria-core"
+homepage = "https://github.com/zak489/trattoria-core-arrays"
 
-[package.metadata.maturin]
-classifier = ["Programming Language :: Python", "Topic :: Scientific/Engineering", "Topic :: Scientific/Engineering :: Physics"]
+

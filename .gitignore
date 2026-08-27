@@ -5,5 +5,4 @@
 .DS_Store
 *.ipynb
 *.py
-Cargo.lock
 poetry.lock
